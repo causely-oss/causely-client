@@ -1,4 +1,4 @@
-# Causely Skills for Claude
+# Causely Skills
 
 9 skills covering all 52 Causely MCP tools. Each skill is self-contained; `causely-mcp` is a short table of contents.
 

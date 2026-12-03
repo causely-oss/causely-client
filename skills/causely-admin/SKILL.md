@@ -204,6 +204,7 @@ get_service_tier(entity_id=id)
 - **`clear_service_tier` removes SLOs on non-Service entities.** If the user wants to keep the tier record but disable SLO, use `set_service_tier(tier="sloDisabled")` instead.
 - **Use the issue's top-level `id` as `issue_id`.** `get_issues` returns it as `issues[].id`, and it is the only value that works with `ignore_issue`, `unignore_issue`, `get_issue_ignore_status` and `get_issue_details`. `primary_diagnosis.id` is a diagnosis ID; passing it snoozes nothing or the wrong thing.
 - **`update_threshold_configuration` leaves omitted fields unchanged.** Pass `{}` to clear `thresholds` or `min_thresholds`. `min_latency_threshold_ms` is shorthand for `min_thresholds.RequestDuration`; if you pass both, `min_thresholds` wins for that key. Replacing `min_thresholds` wholesale drops an existing `RequestDuration` minimum unless you include it.
+- **Page before you pick an issue to snooze.** `get_issues` returns at most 200 per call with a `total_count`. Narrow with `issue_names` or `related_entity_ids`, and if `next_cursor` is set fetch the next page with the same filters and `cursor=<next_cursor>`. Never choose the issue to snooze or unsnooze from a partial list. A cursor is only valid for the filters it was issued with; changing a filter returns an error, so start a new query.
 - **Issue snoozing is time-bounded.** Always calculate an RFC3339 timestamp for the `until` parameter.
 
 ---
