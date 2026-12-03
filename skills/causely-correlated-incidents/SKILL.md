@@ -49,6 +49,7 @@ name_lookup → get_topology(entity_id=, mode=dependents)    ← 2 calls
 ## Important behaviours
 
 - **Start unfiltered.** `get_diagnoses(related_entity_ids=)` can miss a diagnosis whose origin is a different service, such as an upstream crash that has not propagated yet. Call `get_issues` with no filters first, then correlate by service.
+- **Page before you correlate.** `get_issues` and `get_diagnoses` return at most 200 per call with a `total_count`. If `next_cursor` is set, fetch the remaining pages with the same filters and `cursor=<next_cursor>` first. Correlating over a partial list misses shared causes. A cursor is only valid for the filters it was issued with; changing a filter returns an error, so start a new query.
 - **Rank, don't loop.** Use `rank_entities` for "most interconnected"; never loop `get_topology`.
 - **Check `impact_service_graph` first.** It already holds the propagation path for a diagnosis, at no extra cost. Use `get_topology` only when you need the full call graph regardless of incidents.
 
