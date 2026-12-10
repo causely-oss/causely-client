@@ -1,7 +1,7 @@
 ---
 name: causely-service-analysis
 description: >
-  Use this skill when the user asks about a service's health, whether during an active incident or a routine check. Trigger for: "what's wrong with X?", "is X healthy?", "why is X slow?", "what's happening with checkout?", "is the system healthy?", "what incidents are active?", "what's the state of the system?", "morning standup", "team health", "SLO status", "which SLOs are at risk?", "environment health check", "full service report", "weekly reliability summary", "how was X last week?", "what's the error rate on X?", "is anything degraded?", "namespace health", "which services are most critical?", "how many services per cluster?", "is the checkout journey healthy?", "what teams do we have?", "which database queries are slowest?", or any question about current or historical service health, active incidents, SLOs, or system overview. This is the primary skill for single-service investigation AND fleet-wide health.
+  Use this skill when the user asks about a service's health, whether during an active incident or a routine check. Trigger for: "what's wrong with X?", "is X healthy?", "why is X slow?", "what's happening with checkout?", "is the system healthy?", "what incidents are active?", "what's the state of the system?", "morning standup", "team health", "SLO status", "which SLOs are at risk?", "environment health check", "full service report", "weekly reliability summary", "how was X last week?", "what's the error rate on X?", "is anything degraded?", "namespace health", "is anything going on in product X?", "which services are most critical?", "how many services per cluster?", "is the checkout journey healthy?", "what teams do we have?", "which database queries are slowest?", or any question about current or historical service health, active incidents, SLOs, or system overview. This is the primary skill for single-service investigation AND fleet-wide health.
 ---
 
 # Causely Service Analysis Skill
@@ -24,7 +24,7 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 | `get_incident_impact(diagnosis_id=)` | Responsibility + business context | Responsible team, impacted customers/products |
 | `team_health(team=)` | Team-scoped health | Degraded first, healthy grouped at end |
 | `get_symptoms()` | All active symptoms — no IDs needed | Full signal picture |
-| `get_entity_health(entity_id=)` | Health for any entity type (pod, queue, table, etc.) | Structured JSON with `active_issues` (each with its issue id and a direct / aggregated / impacting relationship). Use when you have an entity_id, not a name |
+| `get_entity_health(entity_id=)` | Health for any entity type (pod, queue, table, etc.) | Structured JSON with `active_issues` (each with its issue id and a direct / aggregated / impacting relationship). Use when you have an entity_id, not a name, or need IDs to follow up (see Which health tool?) |
 | `rank_entities(entity_type=, mode=)` | "Which services are most critical?" | Ranked list |
 | `get_label_values(label_key=)` | Discover valid teams, products, clusters, namespaces (e.g. `causely.ai/team`). Optional `query` substring filter. | Sorted distinct values |
 | `name_lookup` → `get_slow_queries(entity_ids=)` | Slowest database queries on a database or on a service that calls one | Queries by total execution time, highest impact first |
@@ -35,6 +35,12 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 ---
 
 ## Decision tree
+
+### Which health tool?
+- **You have a name** → `get_service_summary(service=)`. It resolves the name itself and returns a candidate list if the name is ambiguous.
+- **You have an ID and want to follow up** (open a degraded caller, look at one SLO) → `get_entity_health(entity_id=)`. Its JSON carries the entity IDs of upstream callers and downstream dependencies, SLO IDs, and each issue's `relationship` (direct / aggregated / impacting), so you can drill in without a `name_lookup`. `get_service_summary` lists callers by name only.
+- **Not a service** (pod, database, queue, table) → `get_entity_health(entity_id=)`.
+- **You have an ID and just want to read it** → either one. `get_service_summary(entity_id=)` returns the same facts as Markdown.
 
 ### Active incident investigation
 - **"What's wrong with X?"** → `get_service_summary(service=)` → if degraded: `get_issue_details(issue_id=<from response>)` → `get_incident_impact(diagnosis_id=)`
@@ -49,6 +55,11 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 - **Team standup** → `team_health(team=)` → `get_issue_details(issue_id=)` for each degraded service (the output includes the issue id), then `get_incident_impact` if you need responsibility
 - **"What teams do we have?"** → `get_label_values(label_key="causely.ai/team")`. `team_health` needs a team name, not a service name; an unknown or ambiguous name returns an error listing the known teams
 - **Namespace scoped** → `get_environment_health(namespaces=)`
+
+### Product or customer scope
+- **"Is anything going on in product X?"** → `name_lookup(name_mention=X)`; when it returns a `Product` → `get_issues(product_names=[X], active_only=true)` → `get_issue_details(issue_id=)` for the most severe ones. Customers work the same way with `customer_names`.
+- **Answer in issues, not diagnoses.** An issue groups several diagnoses, so the two counts differ; report the issue count (`total_count`, after paging) and say how many diagnoses sit under them only if it helps.
+- **Lead with Causely's issue severity.** If the user came from an alert, see **causely-alert-triage** for reconciling the alert's severity with the issue's.
 
 ### SLO monitoring
 - **"Which SLOs are at risk?"** → `get_slo(only_at_risk=true)`
@@ -75,7 +86,7 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 - **`get_environment_health` does not report SLOs.** Use `get_slo` for every SLO question.
 - **Count with `count_entities`, not `get_entities`.** `get_entities` caps at 200 and silently undercounts.
 - **Rank with `rank_entities`.** For "which has the most dependencies/dependents/routes", never loop `get_topology` or `get_business_transaction_summary`.
-- **`description` is pre-synthesised evidence.** Call `get_logs` only if the description is generic AND `has_stored_logs=true`.
+- **Evidence lives in `symptoms`, `events`, `exceptions` and `logs` on the diagnosis.** Call `get_logs` only if `logs` is empty or `logs_truncated=true` AND `has_stored_logs=true`.
 - **`get_issues` and `get_diagnoses` page at 200.** Each call returns at most `limit` (default and maximum 200) plus a `total_count`. If `next_cursor` is set, call again with the same filters and `cursor=<next_cursor>` before you count, rank, or say "there is no issue on X". Historical sweeps (`active_only=false, lookback_hours=168`) are the likeliest to span pages. A cursor is only valid for the filters it was issued with: changing a filter returns an error, so start a new query instead. Page order is not chronological (active first, then by severity, then most recent start), so sort by `started_at` yourself if you need a timeline.
 - **Use the issue's top-level `id` as `issue_id`.** `primary_diagnosis.id` is a diagnosis ID and only works with the diagnosis tools.
 - **`get_slo` with no filters returns only degraded SLOs** (violated or at risk). Pass `entity_ids` to get every SLO for a service. Error budget is based on the trailing 24 hours, not the full SLO window.
@@ -90,12 +101,11 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 ### 🔴 / 🟡 / 🟢 [Service] — [Status]
 **Issue:** [name + severity + since + diagnosis_count diagnoses]
 **Diagnosis:** [primary_diagnosis name + entity]
-**Evidence:** [from description; from entity_causal_chain for WHY]
+**Evidence:** [from symptoms, events, exceptions; from entity_causal_chain for WHY]
 **Blast radius:** [from impact_service_graph]
 **Customer impact:** [from impacted_context]
 **Responsible:** [from responsible_context or causely.ai/team label]
-**Recommended actions:** [from remediation]
-**Links:** [portal links]
+**Suggested next steps:** [your suggestions based on the evidence; Causely returns no remediation text]
 
 ### Morning briefing
 
