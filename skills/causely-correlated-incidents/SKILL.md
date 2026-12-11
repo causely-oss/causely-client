@@ -61,15 +61,14 @@ name_lookup → get_topology(entity_id=, mode=dependents)    ← 2 calls
 
 **Affected services:** [from impacted_services across diagnoses]
 **Correlation:** ✅ Correlated / ⚠️ Partial / ❓ Unconfirmed — [origin entity if known]
-**Diagnosis:** [name + entity + portal link from get_issue_details primary_diagnosis_detail]
+**Diagnosis:** [name + entity from get_issue_details primary_diagnosis_detail]
 **Propagation path:** [from impact_service_graph edges]
-**Evidence:** [from description field; from entity_causal_chain for WHY]
+**Evidence:** [from symptoms, events, exceptions; from entity_causal_chain for WHY]
 **Blast radius:** [from impact_service_graph — total affected services count + names]
 **Customer impact:** [from impacted_customers or get_incident_impact impacted_context]
 **Responsible:** [from get_incident_impact responsible_context]
 **Timeline:** [started_at per diagnosis, in order]
-**Recommended action:** [from remediation field — single fix that resolves the origin]
-**Links:** [all portal links]
+**Suggested next step:** [your suggestion for the single fix that resolves the origin, based on the evidence; Causely returns no remediation text]
 
 ---
 

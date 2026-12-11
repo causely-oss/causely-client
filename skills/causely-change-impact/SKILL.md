@@ -16,7 +16,7 @@ Use `name_lookup(name_mention=)` to resolve names.
 ### Quick metric comparison (immediate, read-only)
 | Tool | Use when |
 |---|---|
-| `reliability_delta(service=, cluster_name=, namespace_name=)` | Single-service before/after metric comparison (auto-detects last deploy). Use `cluster_name`/`namespace_name` to disambiguate, or `entity_id` to skip name resolution. |
+| `reliability_delta(service=, cluster_name=, namespace_name=)` | Single-service before/after metric comparison (auto-detects last deploy). Use `cluster_name`/`namespace_name`/`service_type` to disambiguate, or `entity_id` to skip name resolution. |
 | `fleet_reliability_delta(team= or namespace= or cluster= or services=[])` | Batch regression check. Scope by team, namespace, cluster, or explicit services list. Use `service_type` to narrow. |
 | `get_service_summary(service=)` | Post-deploy health check |
 | `get_issue_details(issue_id=)` | Full evidence when regression detected (entity_causal_chain + impact_service_graph in one call) |
@@ -142,8 +142,7 @@ Snapshot comparison is "Reliability Delta" in the Causely UI. Comparisons are **
 **New diagnoses since deploy:** [name + started_at, or "None"]
 **Evidence:** [from get_issue_details entity_causal_chain if called]
 **Blast radius:** [from impact_service_graph]
-**Recommended actions:** [from remediation; rollback if 🔴]
-**Links:** [portal links]
+**Suggested next steps:** [your suggestions based on the evidence; consider rollback if 🔴. Causely returns no remediation text]
 
 ### 📸 Snapshot comparison (compare_snapshots)
 

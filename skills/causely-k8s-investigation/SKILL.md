@@ -43,7 +43,7 @@ Use `name_lookup(name_mention=)` to resolve names. Use `name_mention_type` to na
 
 - **`get_events` does not cover deployments.** For deploys and image or config changes use `get_symptoms(symptom_name="VersionChanged", entity_types=["ComputeSpec"])`, or defer to **causely-change-impact**.
 - **`get_symptoms` `lookback_hours` is an interval-overlap filter.** For a stated window, set `active_only=false` and cross-check each symptom's `started_at`.
-- **`description` is pre-synthesised evidence.** Call `get_logs` only if the description is generic AND `has_stored_logs=true`.
+- **Evidence lives in `symptoms`, `events`, `exceptions` and `logs` on the diagnosis.** Call `get_logs` only if `logs` is empty or `logs_truncated=true` AND `has_stored_logs=true`.
 
 ---
 
@@ -51,16 +51,15 @@ Use `name_lookup(name_mention=)` to resolve names. Use `name_mention_type` to na
 
 ### 🔴 / 🟡 / 🟢 [Service/Entity] — [Status]
 
-**Diagnosis:** [name + entity + portal link]
-**Evidence:** [from description field; from get_diagnosis_details entity_causal_chain for WHY Causely diagnosed this]
+**Diagnosis:** [name + entity]
+**Evidence:** [from symptoms, events, exceptions; from get_diagnosis_details entity_causal_chain for WHY Causely diagnosed this]
 **Resource state:** [from get_metrics if called — CPU/memory usage vs limits]
 **Configuration:** [from get_config if called — relevant resource limits, HPA settings]
 **Recent events:** [from get_events if called — OOMKill, restarts, scaling events with timestamps]
 **Blast radius:** [from get_diagnosis_details impact_service_graph or impacted_services]
 **Customer impact:** [from impacted_customers or get_incident_impact impacted_context]
 **Responsible:** [from get_incident_impact responsible_context or causely.ai/team label]
-**Recommended actions:** [from remediation field + k8s-specific steps: adjust resource limits, cordon/drain node, review HPA, check liveness probes]
-**Links:** [portal links from response]
+**Suggested next steps:** [your suggestions based on the evidence, e.g. adjust resource limits, cordon/drain node, review HPA, check liveness probes. Causely returns no remediation text]
 
 ---
 
