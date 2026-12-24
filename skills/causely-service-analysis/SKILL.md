@@ -25,10 +25,10 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 | `team_health(team=)` | Team-scoped health | Degraded first, healthy grouped at end |
 | `get_symptoms()` | All active symptoms — no IDs needed | Full signal picture |
 | `get_entity_health(entity_id=)` | Health for any entity type (pod, queue, table, etc.) | Structured JSON with `active_issues` (each with its issue id and a direct / aggregated / impacting relationship). Use when you have an entity_id, not a name, or need IDs to follow up (see Which health tool?) |
-| `rank_entities(entity_type=, mode=)` | "Which services are most critical?" | Ranked list |
+| `rank_entities(entity_type=, mode=)` | "Which services are most critical?" For blast radius on Services use `mode=access_dependents` (add `max_hops=` for callers of callers). | Ranked list |
 | `get_label_values(label_key=)` | Discover valid teams, products, clusters, namespaces (e.g. `causely.ai/team`). Optional `query` substring filter. | Sorted distinct values |
 | `name_lookup` → `get_slow_queries(entity_ids=)` | Slowest database queries on a database or on a service that calls one | Queries by total execution time, highest impact first |
-| `count_entities(group_by=)` | "How many services per namespace?" | Accurate counts (no 200 cap) |
+| `count_entities(group_by=)` | "How many services per namespace?" `group_by` is cluster, namespace, customer, product, project or type. | Accurate counts (no 200 cap) |
 | `get_metrics(entity_ids=, metrics=)` | Specific metric values (CPU, error rate, latency) | Time-series or aggregated scalars |
 | `get_diagnoses()` | Drill-down: filter by symptom_ids, diagnosis_name, entity_types | Lightweight; for non-primary diagnosis details use `get_diagnosis_details` |
 
@@ -77,6 +77,8 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 - **"What entity types exist?"** → `count_entities(group_by="type")`
 - **"Which database queries are slowest?"** → `name_lookup` → `get_slow_queries(entity_ids=[id])`
 - **"List all services in otel-demo"** → `get_entities(entity_types=["Service"], namespace_names=["otel-demo"])`
+- **"List all Lambda functions" / one kind of service** → `get_entities(entity_types=["Service"], service_types=["Lambda"])`. Find valid values with `name_lookup(name_mention_type="ServiceType")`. The same `service_types` filter works on `name_lookup`, `get_service_summary` (`service_type`), `reliability_delta` and `fleet_reliability_delta`.
+- **Project scope (an application name, `causely.ai/project`)** → `project_names=[...]` on `get_entities`, `count_entities`, `get_symptoms`, `rank_entities` and `name_lookup`. `get_issues` has no project filter: find the entities, then `get_issues(related_entity_ids=)`.
 
 ---
 
@@ -84,6 +86,7 @@ Use `name_lookup(name_mention=)` to resolve names to typed objects with IDs.
 
 - **Start with Issues.** `get_issues` → `get_issue_details` returns the full entity_causal_chain, impact_service_graph, and all diagnoses in one call. Use `get_diagnoses` only to filter by symptom, name, or entity type, or to drill into a non-primary diagnosis.
 - **`get_environment_health` does not report SLOs.** Use `get_slo` for every SLO question.
+- **`get_metrics` basics.** Omit `window_minutes` for the latest value; set it for a time series. `time_aggregate` (mean, max, p95, delta, pct_change, ...) reduces each entity to one number and `entity_aggregate` (mean, sum, max, ...) collapses all entities to one, so fleet questions need no client-side math. Valid metric names are in the `causely://metrics/{entity_type}` resource. Latency is in milliseconds. **Kafka consumer lag** lives on `ConsumerTopicAccess` entities, not the Topic: `name_lookup(entity_types=["ConsumerTopicAccess"])` then `metrics=["consumer_lag"]`. `ServiceAccess` duration metrics need `window_minutes`.
 - **Count with `count_entities`, not `get_entities`.** `get_entities` caps at 200 and silently undercounts.
 - **Rank with `rank_entities`.** For "which has the most dependencies/dependents/routes", never loop `get_topology` or `get_business_transaction_summary`.
 - **Evidence lives in `symptoms`, `events`, `exceptions` and `logs` on the diagnosis.** Call `get_logs` only if `logs` is empty or `logs_truncated=true` AND `has_stored_logs=true`.
